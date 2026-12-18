@@ -1,0 +1,203 @@
+[
+  {
+    "id": "e222ea6a-416c-4df2-9dfd-faf6fd4ea1c5",
+    "type": "LASER",
+    "x": 80,
+    "y": 420,
+    "rotation": 0,
+    "label": "Laser",
+    "beamColor": "#32B454",
+    "beamIntensity": 1,
+    "wavelength": 532,
+    "links": [
+      {
+        "to": "36686fc0-1f77-488c-ae90-0905f722744e",
+        "role": "Illumination"
+      }
+    ]
+  },
+  {
+    "id": "36686fc0-1f77-488c-ae90-0905f722744e",
+    "type": "BEAMSPLITTER",
+    "x": 260,
+    "y": 420,
+    "rotation": 0,
+    "label": "BS1",
+    "transmissionRatio": 0.8,
+    "links": [
+      {
+        "to": "48ddc88a-367c-4c60-b3c3-038aaab3c6ed",
+        "role": "Illumination"
+      },
+      {
+        "to": "7a86e7d5-d071-4a34-aec5-8afcc36dcb52",
+        "role": "Reference"
+      }
+    ]
+  },
+  {
+    "id": "48ddc88a-367c-4c60-b3c3-038aaab3c6ed",
+    "type": "SLM",
+    "x": 460,
+    "y": 420,
+    "rotation": 135,
+    "label": "SLM",
+    "links": [
+      {
+        "to": "77bf31d1-4fce-48ee-895c-d1052f511660",
+        "role": "Illumination"
+      }
+    ]
+  },
+  {
+    "id": "77bf31d1-4fce-48ee-895c-d1052f511660",
+    "type": "BEAMSPLITTER",
+    "x": 460,
+    "y": 540,
+    "rotation": 0,
+    "label": "BS2",
+    "transmissionRatio": 0.5,
+    "links": [
+      {
+        "to": "32407543-2770-4d21-aeb8-841642f6f186",
+        "role": "Illumination"
+      },
+      {
+        "to": "587309d6-cac8-4058-83b5-79f444ee9a4e",
+        "role": "Object"
+      }
+    ]
+  },
+  {
+    "id": "32407543-2770-4d21-aeb8-841642f6f186",
+    "type": "OBJECTIVE",
+    "x": 460,
+    "y": 640,
+    "rotation": 90,
+    "label": "MO",
+    "links": [
+      {
+        "to": "5ad1a0b7-d4d4-482a-b27c-2e1e76296a44",
+        "role": "Illumination"
+      },
+      {
+        "to": "77bf31d1-4fce-48ee-895c-d1052f511660",
+        "role": "Object"
+      }
+    ]
+  },
+  {
+    "id": "5ad1a0b7-d4d4-482a-b27c-2e1e76296a44",
+    "type": "REFLECTOR",
+    "x": 460,
+    "y": 740,
+    "rotation": 90,
+    "label": "Specimen",
+    "links": [
+      {
+        "to": "32407543-2770-4d21-aeb8-841642f6f186",
+        "role": "Object"
+      }
+    ]
+  },
+  {
+    "id": "587309d6-cac8-4058-83b5-79f444ee9a4e",
+    "type": "LENS",
+    "x": 580,
+    "y": 540,
+    "rotation": 0,
+    "label": "L1",
+    "focalLength": 120,
+    "links": [
+      {
+        "to": "f5e62259-8b93-4cbb-a98b-b17f3096f17e",
+        "role": "Object"
+      }
+    ]
+  },
+  {
+    "id": "f5e62259-8b93-4cbb-a98b-b17f3096f17e",
+    "type": "STOP",
+    "x": 700,
+    "y": 540,
+    "rotation": 0,
+    "label": "DF",
+    "links": [
+      {
+        "to": "2c65f193-e279-4604-884e-5f98db6354b6",
+        "role": "Object"
+      }
+    ]
+  },
+  {
+    "id": "2c65f193-e279-4604-884e-5f98db6354b6",
+    "type": "LENS",
+    "x": 820,
+    "y": 540,
+    "rotation": 0,
+    "label": "L2",
+    "focalLength": 120,
+    "links": [
+      {
+        "to": "bf0c1d60-9f6e-491f-8223-cfb0e9afcd1c",
+        "role": "Object"
+      }
+    ]
+  },
+  {
+    "id": "7a86e7d5-d071-4a34-aec5-8afcc36dcb52",
+    "type": "MIRROR",
+    "x": 260,
+    "y": 180,
+    "rotation": 45,
+    "label": "M1",
+    "links": [
+      {
+        "to": "3921f5d8-4031-4c24-bb31-b76147d423a1",
+        "role": "Reference"
+      }
+    ]
+  },
+  {
+    "id": "3921f5d8-4031-4c24-bb31-b76147d423a1",
+    "type": "MIRROR",
+    "x": 970,
+    "y": 180,
+    "rotation": 135,
+    "label": "M2",
+    "links": [
+      {
+        "to": "bf0c1d60-9f6e-491f-8223-cfb0e9afcd1c",
+        "role": "Reference"
+      }
+    ]
+  },
+  {
+    "id": "bf0c1d60-9f6e-491f-8223-cfb0e9afcd1c",
+    "type": "BEAMSPLITTER",
+    "x": 970,
+    "y": 540,
+    "rotation": 90,
+    "label": "BS3",
+    "transmissionRatio": 0.5,
+    "links": [
+      {
+        "to": "6640649b-2e8a-4204-8394-fda03da4fa40",
+        "role": "Object"
+      },
+      {
+        "to": "6640649b-2e8a-4204-8394-fda03da4fa40",
+        "role": "Reference"
+      }
+    ]
+  },
+  {
+    "id": "6640649b-2e8a-4204-8394-fda03da4fa40",
+    "type": "CAMERA",
+    "x": 1120,
+    "y": 540,
+    "rotation": 0,
+    "label": "Camera",
+    "links": []
+  }
+]

@@ -1,0 +1,127 @@
+[
+  {
+    "id": "d0dfd0e4-1a35-4960-abdc-38a07852c61b",
+    "type": "LASER",
+    "x": 80,
+    "y": 500,
+    "rotation": 0,
+    "label": "532 nm laser, collimated input",
+    "beamColor": "#00D83A",
+    "beamIntensity": 1,
+    "wavelength": 532,
+    "waist": 2.5,
+    "gaussian": true
+  },
+  {
+    "id": "b9cf7374-1350-4b70-abbf-9d8f56be8427",
+    "type": "BEAMSPLITTER",
+    "x": 230,
+    "y": 500,
+    "rotation": 90,
+    "label": "BS1 — 50:50 split; object right, reference down",
+    "transmissionRatio": 0.5
+  },
+  {
+    "id": "a8c478d3-adda-43cc-8e49-82f6ac2c324d",
+    "type": "FILTER",
+    "x": 350,
+    "y": 500,
+    "rotation": 0,
+    "label": "Transmission sample (transparent stand-in)",
+    "transmissionRatio": 1
+  },
+  {
+    "id": "fb6a2c34-f57a-496e-a6f3-dc8165d75973",
+    "type": "OBJECTIVE",
+    "x": 375,
+    "y": 500,
+    "rotation": 0,
+    "label": "Infinity-corrected microscope objective, f = 25 mm",
+    "focalLength": 25
+  },
+  {
+    "id": "aeb07420-a954-449d-8097-88636c3cb335",
+    "type": "LENS",
+    "x": 480,
+    "y": 500,
+    "rotation": 0,
+    "label": "Tube lens, f = 80 mm; intermediate image at x = 560 mm",
+    "focalLength": 80
+  },
+  {
+    "id": "a1f6d39c-9b57-4b29-91a7-58702a92bbb8",
+    "type": "LENS",
+    "x": 660,
+    "y": 500,
+    "rotation": 0,
+    "label": "4f relay L1, f = 100 mm",
+    "focalLength": 100
+  },
+  {
+    "id": "976b6f7d-d1f3-403b-858c-7766265a2045",
+    "type": "BLOCKER",
+    "x": 760,
+    "y": 500,
+    "rotation": 0,
+    "label": "Fourier-plane opaque dot (stand-in): blocks unscattered light, passes scatter around it"
+  },
+  {
+    "id": "8b27f225-8802-4d5b-b2f9-d6e1193b7853",
+    "type": "LENS",
+    "x": 935,
+    "y": 500,
+    "rotation": 0,
+    "label": "4f relay L2, f = 175 mm; images onto camera",
+    "focalLength": 175
+  },
+  {
+    "id": "8e5c9a29-80fc-462e-8418-ac24894ccec7",
+    "type": "MIRROR",
+    "x": 230,
+    "y": 690,
+    "rotation": 135,
+    "label": "M1 — folds reference arm to the right"
+  },
+  {
+    "id": "2304ac17-e6e2-40d2-b38a-ed828c918404",
+    "type": "FILTER",
+    "x": 570,
+    "y": 690,
+    "rotation": 0,
+    "label": "Variable ND — start at 1%; match reference and object intensities at camera",
+    "transmissionRatio": 0.01
+  },
+  {
+    "id": "0baaa895-ffb9-4d54-8d8e-dc4fd9ce54b3",
+    "type": "MIRROR",
+    "x": 1012.1556,
+    "y": 690,
+    "rotation": 44.67500000000001,
+    "label": "M2 — steers reference into BS2 with 0.65° off-axis tilt"
+  },
+  {
+    "id": "2045cb01-0165-439e-90dc-6708f1b36b4a",
+    "type": "BEAMSPLITTER",
+    "x": 1010,
+    "y": 500,
+    "rotation": 0,
+    "label": "BS2 — transmits object and reflects reference toward the same camera",
+    "transmissionRatio": 0.5
+  },
+  {
+    "id": "1090cb3a-9874-43ad-a000-27e3519d6de0",
+    "type": "BLOCKER",
+    "x": 1010,
+    "y": 375,
+    "rotation": 90,
+    "label": "BS2 unused-port beam dump"
+  },
+  {
+    "id": "97c85d4a-3688-4d8f-85de-f0d2b030be1e",
+    "type": "DETECTOR",
+    "x": 1110,
+    "y": 500,
+    "rotation": 0,
+    "label": "CMOS hologram camera — beams overlap on one sensor at 0.65° relative angle"
+  }
+]
