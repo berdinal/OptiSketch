@@ -1,1 +1,0 @@
-Make a publication-ready optical schematic of a reflection-mode dark-field digital holographic microscope (DHM) with a reflective SLM in the object beam. Show the reflective specimen, dark-field filtering, reference arm and camera. Keep the figure simple and legible.

@@ -1,11 +1,11 @@
-import reflection from './docs/reflection-dhm/generated.json';
+import reflection from './examples/reflection-dhm.json';
 import { ComponentType as C, OpticalElement } from './types';
 
 function optic(type: C, label: string, x: number, y: number, rotation = 0): OpticalElement {
   return { id: label, type, label, x, y, rotation };
 }
 
-// Native equivalent of the geometry in docs/darkfield-dhm/generated.json.
+// Darkfield geometry using native optical components.
 export const darkfield: OpticalElement[] = [
   {...optic(C.LASER,'532 nm',80,500),wavelength:532,beamColor:'#139354',gaussian:true,waist:2.5,visibility:0.8},
   {...optic(C.BEAMSPLITTER,'BS1',230,500,90),transmissionRatio:0.5},

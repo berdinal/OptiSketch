@@ -28,6 +28,6 @@ try {
   assert.equal(calculateBeams(change('LASER',{visibility:0})).find(b=>b.hit?.type==='CAMERA').opacity,ref.opacity);
   const cone=calculateBeams([{...darkfield[0],coneAngle:3}]);
   assert.equal(cone.filter(b=>b.kind==='cone').length,2);
-  const legacy=JSON.parse(await readFile('docs/darkfield-dhm/generated.json','utf8'));
+  const legacy=JSON.parse(await readFile(new URL('./fixtures/darkfield-dhm.json',import.meta.url),'utf8'));
   assert.equal(calculateBeams(legacy).filter(b=>b.hit?.type==='DETECTOR').length,1);
 } finally { await vite.close(); }
