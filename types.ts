@@ -24,9 +24,12 @@ export enum ComponentType {
   CRYSTAL = 'CRYSTAL'
 }
 
-export type BeamRole = 'Illumination' | 'Object' | 'Reference';
+export type BeamRole = string;
+export type SequenceBeam = { name: string; color: string };
+export type BeamLink = { to: string; role: BeamRole; color?: string };
 export interface OpticalElement {
-  links?: {to:string; role:BeamRole}[];
+  links?: BeamLink[];
+  storedLinks?: OpticalElement['links']; // Inactive sequence in ray-trace files
   id: string;
   type: ComponentType;
   x: number;

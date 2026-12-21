@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench guide · OptiSketch</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f7f1;color:#262826;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+header{background:#232624;color:white;padding:16px 5%;font-weight:650;font-size:20px;letter-spacing:-.6px}
+header span{color:#ff916a;font:12px monospace;letter-spacing:1px;margin-left:12px}
+main{width:min(720px,90%);margin:44px auto 90px}
+h1,h2{font:normal 32px/1.2 Georgia,serif;letter-spacing:-.7px;margin:0 0 16px}
+h1{font-size:clamp(38px,7vw,56px)}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px}
+a{color:#a53611;text-underline-offset:4px}
+section{padding-top:28px;border-top:1px solid #cccac0;margin-top:30px}
+li{margin:9px 0}
+ol{padding-left:22px}
+td,th{padding:10px 0;border-bottom:1px solid #dddbd3;text-align:left;vertical-align:top}
+th{padding-right:18px;font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,code{font:14px/1.6 Menlo,monospace;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>OptiSketch <span>HELP</span></header>
+<main>
+<h1>Optical bench guide</h1>
+<nav><a href="#setup">Set up</a><a href="#beams">Beam modes</a><a href="#controls">Controls</a><a href="#files">Files &amp; figures</a><a href="#ai">AI tools</a></nav>
+<section id="setup">
+<h2>Start a drawing</h2>
+<p>Choose an example from the setup name above the bench, or use <b>New</b> for a blank drawing. In <b>Parts</b>, click a component to add it near the center or drag it to a specific position.</p>
+<p>Use <b>Select</b> to move an optic, drag its label, or rotate it with the round handle. <b>Inspect</b> lets you enter precise values. On small screens, open the side panel with the button beside the setup name or tap <b>Inspect</b> in the status bar.</p>
+<p>Use <b>Setup</b> to find overlapping parts. Select several optics to group, lock or align them. Alignment uses the last selected optic as the anchor. Groups move together.</p>
+</section>
+<section id="beams">
+<h2>Choose a beam mode</h2>
+<p><b>Ray trace</b> calculates paths from the laser direction and optical properties. Move or rotate an optic to change the trace.</p>
+<p><b>Sequence</b> draws directed connections that stay attached as you move parts. Switching to Ray trace hides these connections. Switching back restores them. Open <b>More bench actions</b> (⋯) and choose <b>Generate sequence from trace</b> to add connections from the chief rays that hit optics, grouped by source. Existing paths are kept. Rays that leave the bench, cone guides and scatter samples are skipped.</p>
+<ol>
+<li>Choose <b>Sequence</b> in the bottom toolbar. This activates <b>Connect beam</b>, the linked dots icon.</li>
+<li>Use <b>Add beam</b> to create and select a numbered beam. Click the source and each optic in order. If the sequence is empty, the first connection creates <b>Beam 1</b> automatically. Each click extends the beam from the previous optic. Click a blank area to finish a path, or press <b>Esc</b> to return to Select.</li>
+<li>For a branch, start again at the splitter. For a return path, click the previous optic again. Choosing a different beam affects the next segment. Click a beam on the bench to highlight its path. In the toolbar, edit its name or color, remove the selected connection, or remove the whole beam. Undo restores removed connections. A locked component can receive a beam but cannot start one.</li>
+<li>Use <b>Select</b> and click the sending optic. Under <b>Inspect → Outgoing beams</b>, change which beam a segment belongs to, remove a segment or connect to a named destination.</li>
+</ol>
+<p>For a worked example, open <b>Reflection DHM · SLM</b>. Follow the brown Illumination path from the laser to BS1, then to the SLM. The purple Reference and teal Object paths show the separate arms.</p>
+</section>
+<section id="controls">
+<h2>Bench controls</h2>
+<table>
+<tr><th>Select an area</th><td>Drag on empty space with Select</td></tr>
+<tr><th>Extend or reduce selection</th><td>Shift + click</td></tr>
+<tr><th>Constrain movement to one axis</th><td>Shift + drag</td></tr>
+<tr><th>Snap to grid spacing</th><td>Ctrl + drag</td></tr>
+<tr><th>Fine movement</th><td>Alt / Option + drag</td></tr>
+<tr><th>Nudge 1 mm or 10 mm</th><td>Arrow keys or Shift + arrow keys</td></tr>
+<tr><th>Measure center distance</th><td>Select two components</td></tr>
+<tr><th>Pan</th><td>Right drag, middle drag or Pan tool</td></tr>
+<tr><th>Zoom</th><td>Scroll or use − / +</td></tr>
+<tr><th>Frame all parts</th><td>Fit setup</td></tr>
+<tr><th>Select all / duplicate / save</th><td>⌘ or Ctrl + A / D / S</td></tr>
+<tr><th>Undo / redo</th><td>⌘ or Ctrl + Z / Shift + Z</td></tr>
+<tr><th>Remove selection</th><td>Delete or Backspace</td></tr>
+</table>
+</section>
+<section id="files">
+<h2>Save and export</h2>
+<p><b>Save</b> downloads editable JSON. Use <b>Open</b> to load it again. Save before closing or refreshing the editor. <b>Export</b> creates an SVG or PNG of the active beam mode. Choose figure width, label size and beam visibility in the preview.</p>
+</section>
+<section id="ai">
+<h2>AI tools</h2>
+<p><b>Generate</b> sends your description to OpenAI and replaces the setup. Undo restores the previous drawing. <b>Edit with AI</b> sends your request and diagram, excluding notes and saved inactive beam paths, and previews changes before you apply them. Select components first to limit the edit.</p>
+<p>In the browser demo, open <b>AI settings</b> to enter your OpenAI API key. The key stays in the current tab until you remove it, reload, or close the tab.</p>
+<p>For a local installation, set <code>OPENAI_API_KEY</code> in <code>.env.local</code> and restart the OptiSketch server to enable these tools.</p>
+</section>
+</main>
+</body>
+</html>

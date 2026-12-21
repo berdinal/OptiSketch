@@ -1,13 +1,19 @@
 import { boxSelection, toggleSelection, type Axis, type Point } from '../utils/selection';
-import { Minus, Plus, Maximize } from 'lucide-react';
+import { connectBeam, defaultBeamColor, sequenceBeams } from '../utils/paths';
+import { Waypoints, Unlink, Trash2, X, Route, Ellipsis, Minus, Plus, Maximize, Hand, MousePointer2 } from 'lucide-react';
 import { layoutFigure } from '../utils/figure';
 import { Beam, Fans } from './Beam';
 import React, { useState, useCallback, useMemo } from 'react';
-import { ComponentType, OpticalElement } from '../types';
+import { ComponentType, OpticalElement, SequenceBeam } from '../types';
 import { symbol, COMPONENT_CONFIG } from '../constants';
 
 
 interface CanvasProps {
+  sequence:boolean;
+  onGenerateSequence:()=>string|null;
+  onRemoveBeam:(name:string)=>void;
+  onRenameBeam:(oldName:string, beam:SequenceBeam)=>void;
+  onModeChange:(sequence:boolean)=>void;
   elements: OpticalElement[];
   grid: number; ids: string[]; locked: boolean;
   selectedId: string | null;
@@ -19,7 +25,7 @@ interface CanvasProps {
   canvasRef: React.RefObject<SVGSVGElement | null>;
 }
 
-export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elements, selectedId, onSelect, onSelectMany, onUpdate, isDarkMode, canvasRef }) => {
+export const Canvas: React.FC<CanvasProps> = ({ sequence, onGenerateSequence, onRemoveBeam, onRenameBeam, onModeChange, onAdd, grid, ids, locked, elements, selectedId, onSelect, onSelectMany, onUpdate, isDarkMode, canvasRef }) => {
   const drag = React.useRef<{
     origin: Point; client: Point; base: string[]; shift: boolean; moved: boolean;
     part?: OpticalElement; label?: Point; axis?: Axis;
@@ -37,6 +43,102 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
     return {x:f.left+(f.width-w)/2,y:f.top+(f.height-w/1.5)/2,w,h:w/1.5};
   }
   const [viewBox,setViewBox] = useState(fitted);
+  const [tool,setTool] = useState<'select'|'pan'|'connect'>('select');
+  const [beamName,setBeamName] = useState('');
+  const [drafts,setDrafts] = useState<SequenceBeam[]>([]);
+  const [selection,setSelection] = useState<{name:string; from?:string; to?:string}|null>(null);
+  const menuRef = React.useRef<HTMLDetailsElement>(null);
+  React.useEffect(()=>{
+    function dismiss(event: Event) {
+      const menu = menuRef.current;
+      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
+    }
+    document.addEventListener('pointerdown',dismiss,true);
+    document.addEventListener('focusin',dismiss);
+    return ()=>{
+      document.removeEventListener('pointerdown',dismiss,true);
+      document.removeEventListener('focusin',dismiss);
+    };
+  },[]);
+  const savedBeams = useMemo(()=>sequenceBeams(elements),[elements]);
+  const beamsByName = new Map([...drafts,...savedBeams].map(beam=>[beam.name,beam]));
+  const beam = beamsByName.get(beamName) ?? savedBeams[0] ?? drafts[0];
+  const editing = sequence && selection && !ids.length ? beamsByName.get(selection.name) : undefined;
+  const from = elements.find(part=>part.id===selection?.from);
+  const lockedBeam = elements.some(part=>part.locked && part.links?.some(link=>link.role===editing?.name));
+
+  function selectBeam(name:string, from?:string, to?:string) {
+    activate('select');
+    onSelect(null);
+    setBeamName(name);
+    setSelection({name,from,to});
+  }
+
+  function editBeam(next:SequenceBeam) {
+    if (!editing || !selection) return;
+    if (savedBeams.some(item=>item.name===editing.name)) onRenameBeam(editing.name,next);
+    else setDrafts(previous=>previous.map(item=>item.name===editing.name ? next : item));
+    setBeamName(next.name);
+    setSelection({...selection,name:next.name});
+  }
+
+  function removeConnection() {
+    if (!from || from.locked || !selection) return;
+    const links = from.links?.filter(link=>link.role!==selection.name || link.to!==selection.to);
+    onUpdate(from.id,{links},[from.id]);
+    setSelection(null);
+  }
+
+  function nextBeam(): SequenceBeam {
+    let number = 1;
+    while (beamsByName.has('Beam ' + number)) number++;
+    return {name:'Beam ' + number,color:defaultBeamColor};
+  }
+
+  function addBeam() {
+    const next = nextBeam();
+    setDrafts(previous=>[...previous,next]);
+    setBeamName(next.name);
+    activate('connect');
+    setSelection({name:next.name});
+  }
+
+  function removeBeam() {
+    if (!editing || lockedBeam) return;
+    if (savedBeams.some(item=>item.name===editing.name)) onRemoveBeam(editing.name);
+    setDrafts(previous=>previous.filter(item=>item.name!==editing.name));
+    setSelection(null);
+    setSource(null);
+  }
+
+  const [sourceId,setSource] = useState<string|null>(null);
+  const [pointer,setPointer] = useState<Point|null>(null);
+  const hand = tool==='pan';
+  const connecting = sequence && tool==='connect';
+  const source = connecting && elements.find(el=>el.id===sourceId);
+  function activate(next:typeof tool) {
+    setSource(null);
+    setPointer(null);
+    setTool(next);
+    setSelection(null);
+    if (next==='connect') onSelect(null);
+  }
+  function changeMode(next:boolean) {
+    if (next!==sequence) onModeChange(next);
+    activate(next?'connect':'select');
+  }
+  // History navigation and part selection end an unfinished path.
+  React.useEffect(()=>{
+    if (!sequence && tool==='connect') setTool('select');
+    if (!sequence || ids.length) setSelection(null);
+  },[sequence,tool,ids]);
+  React.useEffect(()=>setSource(null),[ids]);
+  const [size,resize] = useState({width:0,height:0});
+  React.useLayoutEffect(()=>{
+    const observer = new ResizeObserver(([entry])=>resize({width:entry.contentRect.width,height:entry.contentRect.height}));
+    observer.observe(canvasRef.current!);
+    return ()=>observer.disconnect();
+  },[canvasRef]);
   const zoom = 1200/viewBox.w;
   const [snapLines, setSnapLines] = useState<{ x1: number; y1: number; x2: number; y2: number }[]>([]);
 
@@ -55,8 +157,24 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
   }, [canvasRef]);
 
   function beginDrag(e:React.PointerEvent, part?:OpticalElement, label?:Point) {
-    if (e.button!==0 || !e.isPrimary) return;
+    if (hand || e.button!==0 || !e.isPrimary) return;
     e.stopPropagation();
+    if (connecting) {
+      if (!part || part.id===sourceId) return setSource(null);
+      if (part.type===ComponentType.ARROW) return;
+      if (source) {
+        const current = beam ?? nextBeam();
+        const links = connectBeam(source,part.id,current.name,current.color);
+        if (links!==source.links) {
+          onUpdate(source.id,{links},[source.id]);
+          setBeamName(current.name);
+          setDrafts(previous=>previous.filter(item=>item.name!==current.name));
+        }
+      }
+      setPointer(null);
+      setSource(part.locked ? null : part.id);
+      return;
+    }
     drag.current={origin:getMousePosition(e),client:{x:e.clientX,y:e.clientY},base:ids,
       shift:e.shiftKey, moved:false,part,label};
     // Keep an existing multi-selection intact for dragging. Resolve Shift-click on release.
@@ -68,7 +186,7 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
   }
 
   const handleRotationMouseDown = (e: React.MouseEvent, id: string) => {
-      if(e.button!==0) return;
+      if(hand || e.button!==0) return;
       e.stopPropagation();
       e.preventDefault();
       onSelect(id);
@@ -77,8 +195,8 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
 
   const handleCanvasMouseDown = (e: React.PointerEvent) => {
     if (!e.isPrimary) return;
-    if (e.button === 0 && e.pointerType!=='touch') return beginDrag(e);
-    if (e.button === 1 || e.button === 2 || e.pointerType==='touch') { // Middle or Right click to pan
+    if (!hand && e.button === 0 && (connecting || e.pointerType!=='touch')) return beginDrag(e);
+    if (hand || e.button === 1 || e.button === 2 || e.pointerType==='touch') { // Middle or Right click to pan
        e.preventDefault();
        setPanState({
            isPanning: true,
@@ -93,6 +211,7 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
   function handleMouseMove(e: React.PointerEvent) {
     if (!e.isPrimary) return;
     const pos = getMousePosition(e);
+    if (source && !panState && e.pointerType!=='touch') setPointer(pos);
     const gesture=drag.current;
     if (rotationDrag) {
         // Handle Rotation
@@ -213,6 +332,11 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
 
   React.useEffect(()=>{
     const cancel=(e:KeyboardEvent)=>{
+      if (e.key==='Escape' && !document.querySelector('dialog[open], .bench-actions[open]')) {
+        setSource(null);
+        setTool('select');
+        setSelection(null);
+      }
       if (e.key==='Escape' && drag.current && !drag.current.part) {
         e.stopPropagation();
         clearGesture();
@@ -237,13 +361,13 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
   }
 
   // Define grid colors based on theme
-  const gridColor = isDarkMode ? '#40516a' : '#b9c6d9';
-  const bgColor = isDarkMode ? 'bg-slate-900' : 'bg-slate-50';
-  const componentColor = isDarkMode ? '#c0d0e7' : '#2c415f'; // Slate 400 vs Slate 500
-  const componentSelectedColor = '#38bdf8'; // Sky 400
+  const gridColor = isDarkMode ? '#525656' : '#bcbcb3';
+  const cursor = panState ? 'panning' : connecting ? 'connecting' : hand ? 'hand' : 'cursor-crosshair';
+  const componentColor = isDarkMode ? '#eeeae0' : '#262927';
+  const componentSelectedColor = '#ee5827';
 
   return (
-    <div className={`flex-1 relative overflow-hidden cursor-crosshair ${bgColor}`}>
+    <div className={`paper flex-1 relative overflow-hidden ${cursor}`}>
       <svg
         ref={canvasRef}
         onDragOver={e=>e.preventDefault()}
@@ -255,10 +379,14 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
         }}
         viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
         className="w-full h-full block touch-none"
+        onPointerLeave={()=>setPointer(null)}
         onPointerMove={handleMouseMove}
         onPointerUp={handleMouseUp}
         onPointerCancel={handleMouseUp}
-        onPointerDownCapture={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerDownCapture={e=>{
+          e.currentTarget.setPointerCapture(e.pointerId);
+          if (e.button===0) setSelection(null);
+        }}
         onPointerDown={handleCanvasMouseDown}
         onWheel={handleWheel}
         onContextMenu={handleContextMenu}
@@ -287,10 +415,48 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
 
         {/* Draw Beams */}
         <g className="pointer-events-none">
+          {source && pointer && <line x1={source.x} y1={source.y} x2={pointer.x} y2={pointer.y}
+            stroke={beam?.color ?? defaultBeamColor} strokeWidth="2" strokeDasharray="6 4" vectorEffect="non-scaling-stroke"/>}
+          {editing && beams.map((path,index)=>path.role===editing.name && <line key={index}
+            x1={path.x1} y1={path.y1} x2={path.x2} y2={path.y2} stroke={editing.color}
+            strokeOpacity=".24" strokeWidth="12" vectorEffect="non-scaling-stroke"/>)}
           <Fans beams={beams}/>
           {beams.map((b,i) => <Beam key={i} b={b}/>)}
         </g>
         
+        {sequence && !hand && beams.map((path,index)=>{
+          const start = path.route[0];
+          const end = path.hit;
+          if (!path.role || !end) return null;
+          const selected = editing?.name===path.role && start.id===selection?.from && end.id===selection?.to;
+          return <g key={index}>
+            {selected && <line x1={path.x1} y1={path.y1} x2={path.x2} y2={path.y2}
+              stroke={path.color} strokeWidth="6" strokeOpacity=".6" vectorEffect="non-scaling-stroke"/>}
+            <line className="beam-target" x1={path.x1} y1={path.y1} x2={path.x2} y2={path.y2}
+              stroke="transparent" strokeWidth="16" vectorEffect="non-scaling-stroke"
+              onPointerDown={event=>{
+                if (!event.isPrimary || event.button!==0) return;
+                event.stopPropagation();
+                // Pick the closest centerline where the tap areas of parallel beams overlap.
+                const point = getMousePosition(event);
+                let nearest = path;
+                let distance = Infinity;
+                for (const candidate of beams) {
+                  const dx = candidate.x2-candidate.x1, dy = candidate.y2-candidate.y1;
+                  const x = point.x-candidate.x1, y = point.y-candidate.y1;
+                  const t = Math.max(0,Math.min(1,(x*dx+y*dy)/(dx*dx+dy*dy || 1)));
+                  const gap = Math.hypot(x-t*dx,y-t*dy);
+                  if (gap<distance) {
+                    distance=gap;
+                    nearest=candidate;
+                  }
+                }
+                selectBeam(nearest.role!, nearest.route[0].id, nearest.hit?.id);
+              }}>
+              <title>{path.role}</title>
+            </line>
+          </g>;
+        })}
         {elements.map((el) => {
           const config = COMPONENT_CONFIG[el.type];
           const label = layout?.labels.find(l=>l.id===el.id);
@@ -309,12 +475,14 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
               // Set current text color to affect currentColor in children
               color={isSelected ? componentSelectedColor : componentColor}
             >
+              {connecting && el.type!==ComponentType.ARROW && <circle r={Math.max(28,radius/2)}
+                fill="transparent" stroke={sourceId===el.id ? beam?.color ?? defaultBeamColor : 'none'} strokeWidth="3"/>}
               {/* Selection Ring */}
               {isSelected && (
                 <circle
                   r={radius}
                   fill="none"
-                  stroke="#0ea5e9"
+                  stroke={componentSelectedColor}
                   strokeWidth="1"
                   strokeDasharray="4 2"
                   pointerEvents="none"
@@ -323,12 +491,12 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
               
               {/* Rotation Handle */}
               {el.locked && <text y={-radius+12} fill="#f59e0b" textAnchor="middle" fontSize="13">Locked</text>}
-              {isSelected && !box && !locked && selectedId===el.id && (
+              {isSelected && !connecting && !box && !locked && selectedId===el.id && (
                   <g 
                     className="cursor-grabbing group"
                     onPointerDown={(e) => handleRotationMouseDown(e, el.id)}
                   >
-                      <line x1="0" y1={-radius} x2="0" y2={-radius - 20} stroke="#0ea5e9" strokeWidth="1" />
+                      <line x1="0" y1={-radius} x2="0" y2={-radius - 20} stroke={componentSelectedColor} strokeWidth="1" />
                       
                       {/* Transform to handle center so scaling works from center out without translation */}
                       <g transform={`translate(0, ${-radius - 20})`}>
@@ -340,7 +508,7 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
                               cx="0" 
                               cy="0" 
                               r="5" 
-                              fill="#0ea5e9" 
+                              fill={componentSelectedColor}
                               stroke="white" 
                               strokeWidth="1.5"
                               className="transition-transform duration-200 group-hover:scale-125" 
@@ -362,7 +530,7 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
                     fill={isDarkMode ? "white" : "#1e293b"}
                     fontSize="19"
                     transform={`rotate(${-el.rotation})`} // Counter-rotate to keep readable
-                    className="cursor-move select-none font-medium"
+                    className="cursor-move select-none bench-text"
                 >
                     {el.label}
                 </text>
@@ -371,23 +539,114 @@ export const Canvas: React.FC<CanvasProps> = ({ onAdd, grid, ids, locked, elemen
           );
         })}
         {box && <rect x={box.x} y={box.y} width={box.width} height={box.height}
-          fill="#3983ff" fillOpacity=".13" stroke="#3983ff" strokeWidth="1.5"
+          fill={componentSelectedColor} fillOpacity=".13" stroke={componentSelectedColor} strokeWidth="1.5"
           vectorEffect="non-scaling-stroke" pointerEvents="none"/>}
       </svg>
-      {(box || axis) && <div className="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none rounded-md bg-blue-600 px-3 py-1 text-xs text-white">
+      {(box || axis) && <div className="absolute top-8 left-1/2 -translate-x-1/2 pointer-events-none rounded-md bg-stone-800 px-3 py-1 text-xs text-white">
         {box ? box.ids.length+' selected' : axis==='x' ? 'Horizontal' : 'Vertical'}
       </div>}
       
       {!elements.length && <div className="pointer-events-none absolute inset-0 flex flex-col justify-center items-center text-center">
         <h2 className="font-semibold text-lg">Blank bench</h2>
-        <p>Drag a component here or open an example.</p>
       </div>}
-      <div className="zoom">
-        <button className="tool" title="Zoom out" onClick={()=>scaleView(zoom/1.2)}><Minus/></button>
-        <button className="tool" title="Reset zoom" onClick={()=>scaleView(1)}>{Math.round(zoom*100)}%</button>
-        <button className="tool" title="Zoom in" onClick={()=>scaleView(zoom*1.2)}><Plus/></button>
-        <button className="tool" title="Fit setup" onClick={()=>setViewBox(fitted())}><Maximize/></button>
+      <Rulers {...size} view={viewBox}/>
+      <div className="bench-dock">
+        <div className="modes" role="group" aria-label="Beam mode">
+          <button className="tool" aria-pressed={!sequence} onClick={()=>changeMode(false)}>Ray trace</button>
+          <button className="tool" aria-pressed={sequence} onClick={()=>changeMode(true)}>Sequence</button>
+        </div>
+        <div className="zoom">
+          <button className="tool" aria-pressed={tool==="select"} title="Select" onClick={()=>activate("select")}><MousePointer2/></button>
+          <button className="tool" aria-pressed={hand} title="Pan" onClick={()=>activate("pan")}><Hand/></button>
+          {sequence && <button className="tool" title="Connect beam" aria-pressed={connecting}
+            onClick={()=>activate(connecting?'select':'connect')}><Waypoints/></button>}
+          {sequence && <div className="beam-role">
+            {beam && <>
+              <span style={{background:beam.color}}/>
+              <select aria-label="Sequence beam" value={beam.name} onChange={event=>{
+                const name = event.target.value;
+                setBeamName(name);
+                setSelection({name});
+              }}>
+                {[...beamsByName.values()].map(item=><option key={item.name}>{item.name}</option>)}
+              </select>
+            </>}
+            <button className="tool" title="Add beam" onClick={addBeam}><Plus/>{!beam && 'Beam'}</button>
+          </div>}
+          <i/>
+          <button className="tool" title="Zoom out" onClick={()=>scaleView(zoom/1.2)}><Minus/></button>
+          <button className="tool" title="Reset zoom" onClick={()=>scaleView(1)}>{Math.round(zoom*100)}%</button>
+          <button className="tool" title="Zoom in" onClick={()=>scaleView(zoom*1.2)}><Plus/></button>
+          <button className="tool" title="Fit setup" onClick={()=>setViewBox(fitted())}><Maximize/></button>
+          <details className="bench-actions" ref={menuRef}
+            onKeyDown={event=>{
+              if (event.key === 'Escape' && event.currentTarget.open) {
+                event.stopPropagation();
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector('summary')?.focus();
+              }
+            }}>
+            <summary className="tool" aria-label="More bench actions" title="More bench actions"><Ellipsis/></summary>
+            <div className="bench-actions-panel">
+              <button className="tool" title="Generate sequence from ray trace" disabled={!elements.length}
+                onClick={event=>{
+                  const menu = event.currentTarget.closest('details')!;
+                  menu.open = false;
+                  menu.querySelector('summary')?.focus();
+                  const generated = onGenerateSequence();
+                  if (generated) selectBeam(generated);
+                }}><Route/> Generate sequence from trace</button>
+            </div>
+          </details>
+        </div>
       </div>
+      {editing && <div className="beam-edit" role="toolbar" aria-label="Edit sequence beam">
+        <input aria-label="Beam color" title="Beam color" type="color" value={editing.color}
+          onChange={event=>editBeam({...editing,color:event.target.value})}/>
+        <input key={editing.name} aria-label="Beam name" defaultValue={editing.name} maxLength={60}
+          onKeyDown={event=>{
+            if (event.key==='Enter') event.currentTarget.blur();
+            if (event.key==='Escape') event.currentTarget.value=editing.name;
+          }}
+          onBlur={event=>{
+            const name = event.target.value.trim();
+            if (!name || beamsByName.has(name)) event.target.value=editing.name;
+            else editBeam({...editing,name});
+          }}/>
+        {from && <button className="tool" disabled={from.locked} title="Remove connection"
+          onClick={removeConnection}><Unlink/><span>Remove connection</span></button>}
+        <button className="tool beam-remove" disabled={lockedBeam} title="Remove beam"
+          onClick={removeBeam}><Trash2/><span>Remove beam</span></button>
+        <button className="tool" title="Deselect beam" onClick={()=>setSelection(null)}><X/></button>
+      </div>}
     </div>
   );
 };
+
+// SVG's default xMidYMid meet centers the drawing in the available space.
+function Rulers({width,height,view}:{width:number;height:number;view:{x:number;y:number;w:number;h:number}}) {
+  if (!width || !height) return null;
+  const scale = Math.min(width/view.w,height/view.h);
+  const magnitude = 10 ** Math.floor(Math.log10(75/scale));
+  const step = magnitude * [1,2,5,10].find(n=>n*magnitude*scale>=75)!;
+  function ticks(length:number, center:number, vertical:boolean) {
+    const start = center-length/(2*scale);
+    const marks = [];
+    for (let i=0; i<=Math.ceil(length/(scale*step)*10); i++) {
+      const index = Math.ceil(start*10/step)+i;
+      const pos = (index*step/10-start)*scale;
+      const major = index%10===0;
+      const depth = major ? 9 : index%5===0 ? 6 : 3;
+      marks.push(<g key={i} transform={vertical ? 'translate(0 '+pos+')' : 'translate('+pos+' 0)'}>
+        <path stroke="currentColor" d={vertical ? 'M22 0h-'+depth : 'M0 22v-'+depth}/>
+        {major && <text fill="currentColor" transform={vertical ? 'translate(11 -4) rotate(-90)' : 'translate(4 12)'}>{index*step/10}</text>}
+      </g>);
+    }
+    return marks;
+  }
+  return <div className="rulers" aria-hidden>
+    <svg width={width} height="22">{ticks(width,view.x+view.w/2,false)}</svg>
+    <svg width="22" height={height}>{ticks(height,view.y+view.h/2,true)}</svg>
+    <span>mm</span>
+  </div>;
+}

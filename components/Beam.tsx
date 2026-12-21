@@ -47,7 +47,7 @@ export function Beam({b, channel, print}: {b:Segment; channel?:number; print?:bo
     ].join(' ')}/>}
     <line x2={length} strokeWidth={print ? Math.max(2.5,b.width) : b.width}
       strokeDasharray={pattern(b,channel)}/>
-    {b.role && length>64 && <path transform={`translate(${length*(b.role==='Reference' ? .4 : .61)} 0)`} d="M-7 -5.5L8 0L-7 5.5Z" stroke="none" fill={color}/>}
+    {b.role && length>64 && <path transform={`translate(${length*.61} 0)`} d="M-7 -5.5L8 0L-7 5.5Z" stroke="none" fill={color}/>}
     {b.indicators && length>65 && <g transform={`translate(${length/2} -16) rotate(${orientation})`} strokeWidth="2">
       {ellipticity<.01 ? <path d="M-9 0H9M5 -3L9 0L5 3M-5 -3L-9 0L-5 3"/>
         : <ellipse rx="9" ry={9*ellipticity}/>}

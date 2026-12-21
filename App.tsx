@@ -1,3 +1,5 @@
+import { isBeamColor, sequenceFromTrace, switchPaths } from './utils/paths';
+import { calculateBeams } from './utils/rayTracing';
 import { arrange } from './utils/selection';
 import { AiSettings } from './components/AiSettings';
 import { requestAi, type AiConnection } from './services/aiRequest';
@@ -11,12 +13,12 @@ import { Canvas } from './components/Canvas';
 import { PropertyPanel } from './components/PropertyPanel';
 import { OpticalElement, ComponentType } from './types';
 
-import { Sparkles, Save, FolderOpen, Loader2, Sun, Moon, Undo2, Redo2, Group, Ungroup, LockKeyhole, UnlockKeyhole, Grid2X2, Plus, PanelLeft, PanelRight, X, ChevronDown, BookOpen } from 'lucide-react';
+import { CircleHelp, TextCursorInput, Boxes, Layers, SlidersHorizontal, Save, FolderOpen, Loader2, Sun, Moon, Undo2, Redo2, Group, Ungroup, LockKeyhole, UnlockKeyhole, Grid2X2, Plus, PanelLeft, X, ChevronDown } from 'lucide-react';
 
 const App: React.FC = () => {
   const [canvasVersion, setCanvasVersion] = useState(0);
-  const {elements,setElements,ids,select,selectedId,setSelectedId,handleUpdateElement,
-    handleDeleteElement,handleDuplicateElement,locked,grouped,patch,travel,undo,redo} = useEditor(Object.values(examples)[0]);
+  const {sequence,name,elements,setElements,ids,select,selectedId,setSelectedId,handleUpdateElement,
+    handleDeleteElement,handleDuplicateElement,locked,grouped,patch,travel,undo,redo} = useEditor(Object.values(examples)[0], Object.keys(examples)[0]);
   const [grid,setGrid] = useState(25);
   const pair = elements.filter(el => ids.includes(el.id));
   const [serverAiEnabled,setServerAiEnabled] = useState<boolean|null>(null);
@@ -31,10 +33,11 @@ const App: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isDarkMode, setIsDarkMode] = useState(localStorage.getItem('theme')==='dark');
   const [library,showLibrary] = useState(window.innerWidth>=1050);
-  const [inspector,showInspector] = useState(window.innerWidth>=1050);
+  const [tab,setTab] = useState<'parts'|'setup'|'inspect'>('parts');
+  const panel = tab==='inspect' && !selectedId ? 'parts' : tab;
   React.useEffect(()=>{
     const breakpoint=window.matchMedia('(min-width:1050px)');
-    const resize=()=>{showLibrary(breakpoint.matches);showInspector(breakpoint.matches)};
+    const resize=()=>{showLibrary(breakpoint.matches);setTab("parts")};
     breakpoint.addEventListener('change',resize);
     return ()=>breakpoint.removeEventListener('change',resize);
   },[]);
@@ -42,19 +45,21 @@ const App: React.FC = () => {
   const compact = () => window.innerWidth<1050;
   const choose = (id:string|null, toggle=false) => {
     setSelectedId(id,toggle);
-    if(id && !compact()) showInspector(true);
-    if(compact()) {showLibrary(false); showInspector(false);}
+    if(id) setTab("inspect");
+    if(compact()) {showLibrary(false);}
   };
   function selectMany(next:string[]) {
     select(next);
-    if (compact()) {showLibrary(false);showInspector(false);}
+    if(next.length) setTab("inspect");
+    if (compact()) {showLibrary(false);}
   }
-  const replace = (next: OpticalElement[]) => {
-    setElements(next);
+  const replace = (next: OpticalElement[], title = name) => {
+    setElements(next,title,next.some(e=>e.links));
+    setTab("parts");
     setSelectedId(null);
     setErrorMsg(null);
     setCanvasVersion(v=>v+1);
-    if(compact()) {showLibrary(false);showInspector(false);}
+    if(compact()) {showLibrary(false);}
   };
   
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -70,7 +75,7 @@ const App: React.FC = () => {
       id: Math.random().toString(36).substr(2, 9),
       type,
       ...(point ?? center),
-      ...(elements.some(e=>e.links) ? {links:[]} : {}),
+      ...(sequence ? {links:[]} : {}),
       rotation: type === ComponentType.DICHROIC ? 45 : 0,
       label: type === ComponentType.ARROW ? "Note" : undefined,
     };
@@ -85,7 +90,7 @@ const App: React.FC = () => {
     setErrorMsg(null);
     try {
       const next = await requestAi({description:aiPrompt.trim()}, aiConnection);
-      replace(next);
+      replace(next,"Generated setup");
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : 'Generation failed. Please try again.');
     } finally {
@@ -156,11 +161,11 @@ const App: React.FC = () => {
         // Basic validation
         if (Array.isArray(loadedElements) && loadedElements.every(el => el && typeof el.id === 'string'
           && Object.values(ComponentType).includes(el.type) && [el.x, el.y, el.rotation].every(Number.isFinite)
-          && (el.links == null || (Array.isArray(el.links) && el.links.every((l:any)=>l &&
-            ['Illumination','Object','Reference'].includes(l.role) && loadedElements.some(target=>target?.id===l.to))))
+          && [el.links,el.storedLinks].every(links=>links == null || (Array.isArray(links) && links.every((l:any)=>l &&
+            typeof l.role === 'string' && l.role.trim() && (l.color === undefined || isBeamColor(l.color)) && loadedElements.some(target=>target?.id===l.to))))
           && (el.label == null || typeof el.label === 'string'))
           && new Set(loadedElements.map(el => el.id)).size === loadedElements.length) {
-            replace(loadedElements);
+            replace(loadedElements,file.name.replace(/\.json$/i,""));
         } else {
             setErrorMsg("Invalid file format. Expected a JSON array.");
         }
@@ -176,29 +181,29 @@ const App: React.FC = () => {
   return (
     <div className={isDarkMode?'studio night':'studio'}>
       <header className="topbar">
-        <h1><svg viewBox="0 0 36 36" width="34" height="34" fill="none" strokeWidth="2" strokeLinejoin="round">
-          <rect width="36" height="36" rx="10" fill="#285de0"/>
-          <path d="M7 26L18 7L29 26Z" stroke="white"/><path d="M3 19H17L33 13M17 19L33 21" stroke="#92edff"/>
-        </svg>OptiSketch</h1>
-        <label className="picker tool"><BookOpen size={16}/>Examples<ChevronDown size={14}/>
-          <select aria-label="Open example setup" value="" onChange={e=>replace(examples[e.target.value])}>
-            <option value="" disabled>Open example setup</option>
-            {Object.keys(examples).map(name=><option key={name}>{name}</option>)}
-          </select>
-        </label>
-        <button className="tool" title="New blank setup" onClick={()=>replace([])}><Plus/> <span>New</span></button>
+        <h1>
+          <svg width="40" height="32" viewBox="0 0 40 32" fill="none" strokeWidth="2">
+            <path d="M6 27 19 4 32 27Z" stroke="currentColor"/>
+            <path d="M0 19 12 19 26 16 40 9M26 16 40 16M26 16 40 23" stroke="#ff7546"/>
+          </svg>OptiSketch
+        </h1>
+        <i/>
+        <button className="tool" title="New blank setup" onClick={()=>replace([],"Untitled setup")}><Plus/><span>New</span></button>
+        <button className="tool" title="Open JSON" onClick={handleLoadClick}><FolderOpen/><span>Open</span></button>
+        <button className="tool" title="Save JSON" onClick={handleSave}><Save/><span>Save</span></button>
         <div className="grow"/>
         <AiSettings connection={aiConnection} onChange={setAiConnection} disabled={isGenerating}/>
         <button className="tool" title="Generate with AI" disabled={isGenerating} onClick={()=>ai.current?.showModal()}>
-          {isGenerating ? <Loader2 className="animate-spin"/>:<Sparkles/>}<span>Generate</span>
+          {isGenerating ? <Loader2 className="animate-spin"/>:<TextCursorInput/>}<span>Generate</span>
         </button>
+        <EditWithAI elements={elements} ids={ids} enabled={aiEnabled} connection={aiConnection} busy={isGenerating} apply={replace}/>
+        <i/>
         <button className="tool" title="Switch theme" onClick={()=>{localStorage.setItem('theme',isDarkMode?'light':'dark');setIsDarkMode(!isDarkMode)}}>
           {isDarkMode?<Sun/>:<Moon/>}
         </button>
         <i/>
         <input hidden type="file" ref={fileInputRef} onChange={handleFileChange} accept=".json"/>
-        <button className="tool" title="Open JSON" onClick={handleLoadClick}><FolderOpen/><span>Open</span></button>
-        <button className="tool" title="Save JSON" onClick={handleSave}><Save/><span>Save</span></button>
+        <a className="tool" title="Help" aria-label="Help" href="./help.html" target="_blank" rel="noopener"><CircleHelp/><span>Help</span></a>
         <FigureExport elements={elements}/>
       </header>
       <dialog ref={ai} className="m-auto rounded-xl p-6 w-[440px] backdrop:bg-slate-950/50">
@@ -211,34 +216,82 @@ const App: React.FC = () => {
           <button disabled={!aiEnabled || !aiPrompt.trim()} className="primary">Generate</button>
         </form>
       </dialog>
-      <nav className="tools">
-        <button className="tool" aria-pressed={library} title="Components" onClick={()=>{showLibrary(!library);if(compact())showInspector(false)}}><PanelLeft/></button>
-        <i/>
-        <button className="tool" title="Undo" disabled={!undo} onClick={()=>travel(true)}><Undo2/></button>
-        <button className="tool" title="Redo" disabled={!redo} onClick={()=>travel(false)}><Redo2/></button>
-        <i/>
-        <button className="tool" title="Group" disabled={ids.length<2 || locked} onClick={()=>patch({group:crypto.randomUUID()})}><Group/><span>Group</span></button>
-        <button className="tool" title="Ungroup" disabled={!grouped || locked} onClick={()=>patch({group:undefined})}><Ungroup/><span>Ungroup</span></button>
-        <button className="tool" title={locked?'Unlock':'Lock'} disabled={!ids.length} onClick={()=>patch({locked:!locked})}>{locked?<UnlockKeyhole/>:<LockKeyhole/>}<span>{locked?'Unlock':'Lock'}</span></button>
-        <div className="grow"/>
-        <EditWithAI elements={elements} ids={ids} enabled={aiEnabled} connection={aiConnection} busy={isGenerating} apply={replace}/>
-        <i/>
-        <label className="tool"><Grid2X2/><select aria-label="Grid spacing" value={grid} onChange={e=>setGrid(+e.target.value)}>
-          {[5,10,25,50].map(n=><option key={n} value={n}>{n} mm</option>)}
-        </select></label>
-        <i/>
-        <button className="tool" aria-pressed={inspector} title="Inspector" onClick={()=>{showInspector(!inspector);if(compact())showLibrary(false)}}><PanelRight/></button>
-      </nav>
       <div className="workspace">
-        {library && <Sidebar onAdd={handleAddElement}/>}
+        {library && <div className="library">
+          <nav className="tabs" aria-label="Side panel">
+            <button aria-pressed={panel==='parts'} onClick={()=>setTab('parts')}><Boxes/>Parts</button>
+            <button aria-pressed={panel==='setup'} onClick={()=>setTab('setup')}><Layers/>Setup</button>
+            <button aria-pressed={panel==='inspect'} disabled={!selectedId} title={selectedId?"Inspect selection":"Select a component to inspect"} onClick={()=>setTab('inspect')}><SlidersHorizontal/>Inspect</button>
+          </nav>
+          <div hidden={panel!=='parts'} className="catalog"><Sidebar onAdd={handleAddElement}/></div>
+          {panel==='setup' && <Outline items={elements} select={id=>{setSelectedId(id);setTab("inspect")}}/>}
+          {panel==='inspect' && selectedElement && <div className="inspector">
+            <PropertyPanel elements={elements}
+              unitCount={new Set(pair.map(el=>el.group?'g:'+el.group:'i:'+el.id)).size}
+              onArrange={(axis,space)=>setElements(arrange(elements,ids,axis,space))}
+              onClose={()=>setSelectedId(null)} locked={locked} count={ids.length}
+              element={selectedElement}
+              onUpdate={handleUpdateElement}
+              onDelete={handleDeleteElement}
+              onDuplicate={handleDuplicateElement}
+            />
+          </div>}
+        </div>}
         <main className="flex-1 relative flex flex-col">
+          <nav className="tools" aria-label="Bench">
+            <button className="tool" aria-pressed={library} title="Side panel" onClick={()=>showLibrary(!library)}><PanelLeft/></button>
+            <label className="picker tool" title="Open example setup">
+              <span>{name}</span><ChevronDown/>
+              <select aria-label="Open example setup" value="" onChange={e=>replace(examples[e.target.value],e.target.value)}>
+                <option value="" disabled>Examples</option>
+                {Object.keys(examples).map(key=><option key={key}>{key}</option>)}
+              </select>
+            </label>
+            <div className="grow"/>
+            {ids.length>0 && <>
+              <button className="tool" title="Group" disabled={ids.length<2 || locked} onClick={()=>patch({group:crypto.randomUUID()})}><Group/><span>Group</span></button>
+              <button className="tool" title="Ungroup" disabled={!grouped || locked} onClick={()=>patch({group:undefined})}><Ungroup/><span>Ungroup</span></button>
+              <button className="tool" title={locked?'Unlock':'Lock'} disabled={!ids.length} onClick={()=>patch({locked:!locked})}>{locked?<UnlockKeyhole/>:<LockKeyhole/>}<span>{locked?'Unlock':'Lock'}</span></button>
+              <i/>
+            </>}
+            <button className="tool" title="Undo" disabled={!undo} onClick={()=>travel(true)}><Undo2/></button>
+            <button className="tool" title="Redo" disabled={!redo} onClick={()=>travel(false)}><Redo2/></button>
+            <i/>
+            <label className="tool"><Grid2X2/><select aria-label="Grid spacing" value={grid} onChange={e=>setGrid(+e.target.value)}>
+              {[5,10,25,50].map(n=><option key={n} value={n}>{n} mm</option>)}
+            </select></label>
+          </nav>
             {errorMsg && (
                 <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-red-500/90 text-white px-4 py-2 rounded shadow-lg text-sm flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
                     <span>{errorMsg}</span>
                     <button onClick={() => setErrorMsg(null)} className="ml-2 hover:bg-white/20 rounded p-0.5">✕</button>
                 </div>
             )}
-            <Canvas grid={grid} ids={ids} locked={locked} key={canvasVersion}
+            <Canvas sequence={sequence}
+              onGenerateSequence={()=>{
+                const next = sequenceFromTrace(elements, calculateBeams(switchPaths(elements, false)));
+                if (!next) {
+                  setErrorMsg('No traced rays hit another component.');
+                  return null;
+                }
+                setErrorMsg(null);
+                setElements(next, undefined, true);
+                choose(null);
+                const existing = new Set(elements.flatMap(part=>
+                  (part.links ?? part.storedLinks ?? []).map(link=>link.role)));
+                return next.flatMap(part=>part.links ?? []).find(link=>!existing.has(link.role))?.role ?? null;
+              }}
+              onRemoveBeam={beamName=>setElements(parts=>parts.map(part=>part.links?.some(link=>link.role===beamName)
+                ? {...part,links:part.links.filter(link=>link.role!==beamName)} : part))}
+              onRenameBeam={(oldName, beam)=>setElements(parts=>parts.map(part=>({
+                ...part, links: part.links?.map(link=>link.role === oldName
+                  ? {...link, role:beam.name, color:beam.color} : link)
+              })))}
+              onModeChange={next=>{
+                setElements(switchPaths(elements,next),undefined,next);
+                choose(null);
+              }}
+                grid={grid} ids={ids} locked={locked} key={canvasVersion+":"+name}
                 elements={elements} 
                 selectedId={selectedId}
                 onSelect={choose} onSelectMany={selectMany} onAdd={handleAddElement}
@@ -248,24 +301,15 @@ const App: React.FC = () => {
             />
         </main>
         
-        {inspector && <div className="inspector">
-          {selectedElement ? <PropertyPanel elements={elements}
-            unitCount={new Set(pair.map(el=>el.group?'g:'+el.group:'i:'+el.id)).size}
-            onArrange={(axis,space)=>setElements(arrange(elements,ids,axis,space))} onClose={()=>setSelectedId(null)} locked={locked} count={ids.length}
-            element={selectedElement} 
-            onUpdate={handleUpdateElement} 
-            onDelete={handleDeleteElement}
-            onDuplicate={handleDuplicateElement}
-            isDarkMode={isDarkMode}
-        /> : <Outline items={elements} select={id=>setSelectedId(id)}/>}
-        </div>}
       </div>
       <footer className="status">
+        <span className="bench-label">Optical bench</span>
         <span>{elements.length} components</span>
         <span>{ids.length} selected</span>
+        {selectedId && (!library || panel!=='inspect') && <button className="inspect-link"
+          onClick={()=>{setTab('inspect');showLibrary(true)}}>Inspect</button>}
         {pair.length===2 && <strong>Center distance {Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y).toFixed(2)} mm</strong>}
-        <div className="grow"/>
-        <span>{selectedElement ? 'Shift-drag to constrain · Arrow keys to nudge' : 'Drag to select · Shift-click to add or remove'}</span>
+
       </footer>
     </div>
   );

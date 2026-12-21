@@ -25,6 +25,34 @@ try {
   assert.ok(layoutFigure([{...laser, label:'Long source name'}], 30, measure).width > crop.width);
   const { calculateBeams } = await vite.ssrLoadModule('/utils/rayTracing.ts');
   const { radius } = await vite.ssrLoadModule('/utils/optics.ts');
+  const { switchPaths, connectBeam, sequenceFromTrace } = await vite.ssrLoadModule('/utils/paths.ts');
+  const reflection = examples['Reflection DHM · SLM'];
+  const traced = switchPaths(reflection,false);
+  assert.ok(calculateBeams(traced).every(b=>!b.role));
+  const restored = switchPaths(JSON.parse(JSON.stringify(traced)),true);
+  assert.deepEqual(calculateBeams(restored),calculateBeams(switchPaths(reflection,true)));
+  const sequence = switchPaths(examples['Mach–Zehnder interferometer'],true);
+  assert.equal(calculateBeams(sequence).length,0);
+  const [first,second] = sequence;
+  first.links = connectBeam(first,second.id,'Illumination');
+  assert.equal(connectBeam(first,second.id,'Illumination'),first.links);
+  assert.equal(connectBeam(first,first.id,'Object'),first.links);
+  assert.equal(connectBeam({...first,locked:true},second.id,'Object'),first.links);
+  second.links = connectBeam(second,first.id,'Object');
+  assert.deepEqual(calculateBeams(sequence).map(b=>b.role),['Illumination','Object']);
+
+  const generated = sequenceFromTrace(sequence, calculateBeams(switchPaths(sequence, false)));
+  assert.ok(generated);
+  assert.deepEqual(generated[0].links[0], sequence[0].links[0]);
+  const imported = calculateBeams(generated).filter(beam=>beam.role==='Laser');
+  assert.ok(imported.some(beam=>beam.route[0].id==='BS1' && beam.hit.id==='M1'));
+  assert.ok(imported.some(beam=>beam.route[0].id==='BS1' && beam.hit.id==='M2'));
+  assert.equal(sequenceFromTrace(sequence, []), null);
+  const recolored = [{...first,links:[{to:second.id,role:'Pump',color:'#196363'}]}, {...second,links:[]}];
+  const [pump] = calculateBeams(JSON.parse(JSON.stringify(switchPaths(switchPaths(recolored,false),true))));
+  assert.equal(pump.role,'Pump');
+  assert.equal(pump.color,'#196363');
+
   const combined = calculateBeams(examples['Dichroic combiner']);
   assert.deepEqual(combined.filter(b => Math.abs(b.x2-860)<1e-6).map(b=>b.wavelength).sort(),[488,635]);
   const outputs = separateChannels(combined).filter(b => Math.abs(b.x2-860)<1e-6);

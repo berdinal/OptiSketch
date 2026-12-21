@@ -3,7 +3,7 @@ import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import { ComponentType, type OpticalElement } from '../types';
 
-const role = z.enum(['Illumination','Object','Reference']);
+const role = z.string().trim().min(1).max(80);
 const point = z.object({x:z.number(),y:z.number()});
 const shape = z.object({
   type:z.enum(ComponentType), ...point.shape, rotation:z.number(), label:z.string(),
@@ -20,7 +20,7 @@ const id=z.string().min(1);
 export const editInput=z.object({
   elements:z.array(z.object({
     id,type:z.enum(ComponentType),...point.shape,rotation:z.number(),label:z.string().optional(),
-    links:z.array(z.object({to:id,role})).optional(), locked:z.boolean().optional(),
+    links:z.array(z.object({to:id,role,color:z.string().regex(/^#[0-9a-f]{6}$/i).optional()})).optional(), locked:z.boolean().optional(),
     group:z.string().optional(),
   }).passthrough()).min(1),
   selected:z.array(id),
@@ -104,7 +104,10 @@ export async function editDesign(client:OpenAI,model:string,description:string,i
     const matches=(l:{to:string;role:string})=>l.to===to && l.role===edge.role;
     const links=part.links??[];
     if (edge.action==='disconnect') part.links=links.filter(l=>!matches(l));
-    else if (!links.some(matches)) part.links=[...links,{to,role:edge.role}];
+    else if (!links.some(matches)) {
+      const existing = elements.flatMap(element => element.links ?? []).find(link => link.role === edge.role);
+      part.links = [...links, { to, role: edge.role, color: existing?.color }];
+    }
   }
   const removed=new Set(plan.remove.map(key=>writable(key).id));
   for (const [key,part] of parts) {

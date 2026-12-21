@@ -13,30 +13,15 @@ interface PropertyPanelProps {
   onUpdate: (id: string, updates: Partial<OpticalElement>) => void;
   onDelete: (id: string) => void;
   onDuplicate: (id: string) => void;
-  isDarkMode: boolean;
 }
 
-export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrange,elements, onClose, locked, count, element, onUpdate, onDelete, onDuplicate, isDarkMode }) => {
-  const panelBg = isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200';
-  const headerBg = isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200';
-  const textMain = isDarkMode ? 'text-slate-200' : 'text-slate-800';
-  const textLabel = isDarkMode ? 'text-slate-400' : 'text-slate-500';
-  const textSub = isDarkMode ? 'text-slate-500' : 'text-slate-400';
-  
-  const inputClass = isDarkMode 
-    ? 'bg-slate-900 border-slate-600 text-white' 
-    : 'bg-white border-slate-300 text-slate-900';
-  
-  const buttonMainClass = isDarkMode
-    ? 'bg-slate-700 hover:bg-slate-600 text-slate-300 border-slate-600 hover:border-slate-500'
-    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200 hover:border-slate-300';
-
+export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrange,elements, onClose, locked, count, element, onUpdate, onDelete, onDuplicate }) => {
   if (!element) return null;
   const linked=elements.some(el=>el.links);
   const config = COMPONENT_CONFIG[element.type];
 
   return (
-    <div className={`w-64 border-l flex flex-col h-full shadow-xl z-10 transition-colors duration-300 ${panelBg}`}>
+    <div className="flex flex-col h-full">
       <div className="p-4 border-b flex items-center justify-between" style={{borderColor:'var(--edge)'}}>
         <h2 className="text-sm font-semibold">{config.name}{locked && ' · Locked'}</h2>
         <button className="tool" title="Deselect" onClick={onClose}><X/></button>
@@ -53,28 +38,28 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
               <button className="tool border" title="Space centers vertically" onClick={()=>onArrange('y',true)}>Space Y</button>
             </>}
           </div>
-          <p>Align to the active optic. Groups move together.</p>
+
         </section>}
         {/* Position Controls */}
         <div className="space-y-3">
-          <label className={`text-xs font-semibold uppercase tracking-wider ${textLabel}`}>Position (mm)</label>
+          <label className="text-xs font-semibold uppercase tracking-wider">Position (mm)</label>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={`text-xs mb-1 block ${textSub}`}>X-Axis</label>
+              <label className="text-xs mb-1 block text-[var(--sub)]">X-Axis</label>
               <input
                 type="number"
                 aria-label="x" step="0.001" value={Number(element.x.toFixed(6))}
                 onChange={(e) => onUpdate(element.id, { x: Number(e.target.value) })}
-                className={`w-full border rounded px-2 py-1 text-sm focus:border-sky-500 focus:outline-none transition-colors ${inputClass}`}
+                className="w-full border rounded px-2 py-1 text-sm focus:border-[var(--accent)]"
               />
             </div>
             <div>
-              <label className={`text-xs mb-1 block ${textSub}`}>Y-Axis</label>
+              <label className="text-xs mb-1 block text-[var(--sub)]">Y-Axis</label>
               <input
                 type="number"
                 aria-label="y" step="0.001" value={Number(element.y.toFixed(6))}
                 onChange={(e) => onUpdate(element.id, { y: Number(e.target.value) })}
-                className={`w-full border rounded px-2 py-1 text-sm focus:border-sky-500 focus:outline-none transition-colors ${inputClass}`}
+                className="w-full border rounded px-2 py-1 text-sm focus:border-[var(--accent)]"
               />
             </div>
           </div>
@@ -83,8 +68,8 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
         {/* Rotation Control */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <label className={`text-xs font-semibold uppercase tracking-wider ${textLabel}`}>Rotation</label>
-            <RotateCw className={`w-3 h-3 ${textSub}`} />
+            <label className="text-xs font-semibold uppercase tracking-wider">Rotation</label>
+            <RotateCw className="w-3 h-3 text-[var(--sub)]" />
           </div>
           <div className="flex items-center gap-3">
              <input
@@ -93,26 +78,26 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
               max="360" step="0.001"
               value={element.rotation}
               onChange={(e) => onUpdate(element.id, { rotation: Number(e.target.value) })}
-              className={`flex-1 h-2 rounded-lg appearance-none cursor-pointer accent-sky-500 ${isDarkMode ? 'bg-slate-900' : 'bg-slate-200'}`}
+              className="flex-1 h-2 rounded-lg appearance-none cursor-pointer bg-[var(--edge)]"
             />
             <input
               type="number"
               aria-label="rotation" step="0.001" value={Number(element.rotation.toFixed(6))}
               onChange={(e) => onUpdate(element.id, { rotation: Number(e.target.value) })}
-              className={`w-24 border rounded px-2 py-1 text-sm focus:border-sky-500 focus:outline-none text-right transition-colors ${inputClass}`}
+              className={`w-24 border rounded px-2 py-1 text-sm focus:border-[var(--accent)] text-right`}
             />
           </div>
         </div>
         
         {/* Label Control */}
          <div className="space-y-3">
-          <label className={`text-xs font-semibold uppercase tracking-wider ${textLabel}`}>Label</label>
+          <label className="text-xs font-semibold uppercase tracking-wider">Label</label>
           <input
             type="text"
             value={element.label || ''}
             placeholder="Optional label..."
             onChange={(e) => onUpdate(element.id, { label: e.target.value })}
-            className={`w-full border rounded px-2 py-1 text-sm focus:border-sky-500 focus:outline-none transition-colors ${inputClass}`}
+            className="w-full border rounded px-2 py-1 text-sm focus:border-[var(--accent)]"
           />
         </div>
 
@@ -120,13 +105,13 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
         <OpticControls el={element} update={data=>onUpdate(element.id,data)}/>
         {/* Laser Specific Controls */}
         {element.type === ComponentType.LASER && (
-          <div className={`space-y-4 pt-4 border-t ${isDarkMode ? 'border-slate-700' : 'border-slate-200'}`}>
-            <h3 className={`text-sm font-bold flex items-center gap-2 ${textMain}`}>
+          <div className="space-y-4 pt-4 border-t border-[var(--edge)]">
+            <h3 className="text-sm font-bold flex items-center gap-2">
               <Palette className="w-4 h-4" /> Beam Properties
             </h3>
             
             <div className="space-y-2">
-              <label className={`text-xs ${textSub}`}>Color</label>
+              <label className="text-xs text-[var(--sub)]">Color</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -138,15 +123,15 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
                   type="text" 
                   value={element.beamColor || '#ef4444'}
                   onChange={(e) => onUpdate(element.id, { beamColor: e.target.value })}
-                  className={`flex-1 border rounded px-2 py-1 text-sm font-mono transition-colors ${inputClass}`}
+                  className={`flex-1 border rounded px-2 py-1 text-sm font-mono`}
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className={`text-xs flex items-center justify-between ${textSub}`}>
+              <label className="text-xs flex items-center justify-between text-[var(--sub)]">
                 <span>Beam Width</span>
-                <span className={textLabel}>{element.beamWidth || 2}px</span>
+                <span className="font-mono">{element.beamWidth || 2}px</span>
               </label>
               <input
                 type="range"
@@ -155,14 +140,14 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
                 step="0.5"
                 value={element.beamWidth || 2}
                 onChange={(e) => onUpdate(element.id, { beamWidth: Number(e.target.value) })}
-                className={`w-full h-2 rounded-lg appearance-none cursor-pointer accent-sky-500 ${isDarkMode ? 'bg-slate-900' : 'bg-slate-200'}`}
+                className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-[var(--edge)]"
               />
             </div>
 
             <div className="space-y-2">
-              <label className={`text-xs flex items-center justify-between ${textSub}`}>
+              <label className="text-xs flex items-center justify-between text-[var(--sub)]">
                 <span className="flex items-center gap-1"><Sun className="w-3 h-3"/> Brightness</span>
-                <span className={textLabel}>{Math.round((element.beamIntensity ?? 1) * 100)}%</span>
+                <span className="font-mono">{Math.round((element.beamIntensity ?? 1) * 100)}%</span>
               </label>
               <input
                 type="range"
@@ -171,7 +156,7 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
                 step="0.05"
                 value={element.beamIntensity ?? 1}
                 onChange={(e) => onUpdate(element.id, { beamIntensity: Number(e.target.value) })}
-                className={`w-full h-2 rounded-lg appearance-none cursor-pointer accent-sky-500 ${isDarkMode ? 'bg-slate-900' : 'bg-slate-200'}`}
+                className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-[var(--edge)]"
               />
             </div>
           </div>
@@ -179,14 +164,14 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
 
         {/* Beamsplitter Specific Controls */}
         {[ComponentType.BEAMSPLITTER, ComponentType.FILTER].includes(element.type) && (
-          <div className={`space-y-4 pt-4 border-t ${isDarkMode ? 'border-slate-700' : 'border-slate-200'}`}>
-             <h3 className={`text-sm font-bold flex items-center gap-2 ${textMain}`}>
+          <div className="space-y-4 pt-4 border-t border-[var(--edge)]">
+             <h3 className="text-sm font-bold flex items-center gap-2">
               <Spline className="w-4 h-4" /> Optical Properties
             </h3>
             <div className="space-y-2">
-              <label className={`text-xs flex items-center justify-between ${textSub}`}>
+              <label className="text-xs flex items-center justify-between text-[var(--sub)]">
                 <span>Transmission</span>
-                <span className={textLabel}>{Number(((element.transmissionRatio ?? 0.5) * 100).toFixed(2))}%</span>
+                <span className="font-mono">{Number(((element.transmissionRatio ?? 0.5) * 100).toFixed(2))}%</span>
               </label>
               <div className="relative pt-1">
                 <input
@@ -196,9 +181,9 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
                     step="0.001"
                     value={element.transmissionRatio ?? 0.5}
                     onChange={(e) => onUpdate(element.id, { transmissionRatio: Number(e.target.value) })}
-                    className={`w-full h-2 rounded-lg appearance-none cursor-pointer accent-sky-500 ${isDarkMode ? 'bg-slate-900' : 'bg-slate-200'}`}
+                    className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-[var(--edge)]"
                 />
-                <div className={`flex justify-between text-[10px] mt-1 font-mono ${textSub}`}>
+                <div className="flex justify-between text-[10px] mt-1 font-mono text-[var(--sub)]">
                     <span>{element.type === ComponentType.FILTER ? "Loss" : "Reflection"} {Number(((1 - (element.transmissionRatio ?? 0.5)) * 100).toFixed(2))}%</span>
                 </div>
               </div>
@@ -208,14 +193,14 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
 
         {/* Prism Specific Controls */}
         {element.type === ComponentType.PRISM && (
-          <div className={`space-y-4 pt-4 border-t ${isDarkMode ? 'border-slate-700' : 'border-slate-200'}`}>
-             <h3 className={`text-sm font-bold flex items-center gap-2 ${textMain}`}>
+          <div className="space-y-4 pt-4 border-t border-[var(--edge)]">
+             <h3 className="text-sm font-bold flex items-center gap-2">
               <Triangle className="w-4 h-4" /> Physics
             </h3>
             <div className="space-y-2">
-              <label className={`text-xs flex items-center justify-between ${textSub}`}>
+              <label className="text-xs flex items-center justify-between text-[var(--sub)]">
                 <span>Refractive Index (n)</span>
-                <span className={textLabel}>{element.refractiveIndex ?? 1.5}</span>
+                <span className="font-mono">{element.refractiveIndex ?? 1.5}</span>
               </label>
               <input
                   type="range"
@@ -224,9 +209,9 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
                   step="0.1"
                   value={element.refractiveIndex ?? 1.5}
                   onChange={(e) => onUpdate(element.id, { refractiveIndex: Number(e.target.value) })}
-                  className={`w-full h-2 rounded-lg appearance-none cursor-pointer accent-sky-500 ${isDarkMode ? 'bg-slate-900' : 'bg-slate-200'}`}
+                  className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-[var(--edge)]"
               />
-              <div className={`flex justify-between text-[10px] font-mono ${textSub}`}>
+              <div className="flex justify-between text-[10px] font-mono text-[var(--sub)]">
                  <span>Air (1.0)</span>
                  <span>Glass (1.5)</span>
                  <span>Diamond (2.4)</span>
@@ -243,10 +228,10 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
         </details>
       </fieldset>
 
-      <div className={`p-4 border-t space-y-2 ${isDarkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-white'}`}>
+      <div className="property-actions">
         <button
           onClick={() => onDuplicate(element.id)}
-          className={`w-full flex items-center justify-center gap-2 border px-4 py-2 rounded transition-all ${buttonMainClass}`}
+          className="w-full flex items-center justify-center gap-2 border px-1 py-2 rounded transition-all bg-[var(--soft)] hover:bg-[var(--edge)]"
         >
           <Copy className="w-4 h-4" />
           <span>Duplicate {count>1 ? count : ''}</span>
@@ -255,7 +240,7 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({ unitCount,onArrang
         <button
           disabled={locked}
           onClick={() => onDelete(element.id)}
-          className="w-full flex items-center justify-center gap-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/50 hover:border-red-500 px-4 py-2 rounded transition-all"
+          className="w-full flex items-center justify-center gap-2 bg-red-500/10 hover:bg-red-500/20 text-[var(--accent)] border border-red-500/50 hover:border-red-500 px-1 py-2 rounded transition-all"
         >
           <Trash2 className="w-4 h-4" />
           <span>Delete {count>1 ? count : ''}</span>

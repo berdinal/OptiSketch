@@ -47,7 +47,8 @@ export function FigurePreview({ elements, close }: { elements: OpticalElement[];
   const channel = (b:typeof beams[number]) => channels.findIndex(c=>b.role ? c.role===b.role : c.wavelength===b.wavelength && c.color===b.color && c.kind===b.kind);
   const visibleBeams = separateChannels(beams);
   const showKey = paths && legend && channels.length>0;
-  const keyWidth = channels.some(b=>b.kind!=='direct') ? 355 : 255;
+  const keyWidth = Math.max(channels.some(b=>b.kind!=='direct') ? 355 : 255,
+    ...channels.map(b=>b.role ? 100+b.role.length*16 : 0));
   const width = showKey ? Math.max(figure.width,keyWidth) : figure.width;
   const left = figure.left - (width-figure.width)/2;
   const columns = Math.max(1,Math.floor(width/keyWidth));
@@ -138,7 +139,7 @@ export function FigurePreview({ elements, close }: { elements: OpticalElement[];
     <div className="border-t pt-4 flex flex-wrap items-center gap-3">
       <span className="mr-auto text-slate-600">{tooLarge ? 'Too tall for PNG. Use SVG or reduce sampling.' : `PNG · ${px} × ${py} px`}</span>
       <button className="border rounded px-4 py-2 disabled:opacity-50" disabled={busy || tooLarge} onClick={() => save('png')}>Download PNG</button>
-      <button className="bg-sky-700 text-white rounded px-4 py-2" disabled={busy} onClick={() => save('svg')}>Download SVG</button>
+      <button className="primary" disabled={busy} onClick={() => save('svg')}>Download SVG</button>
     </div>
   </div>;
 }

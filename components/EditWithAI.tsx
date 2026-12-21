@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Loader2, WandSparkles, X } from 'lucide-react';
+import { Loader2, PencilLine, X } from 'lucide-react';
 import { OpticalElement } from '../types';
 import { COMPONENT_CONFIG } from '../constants';
 import { requestAi, type AiConnection } from '../services/aiRequest';
@@ -32,9 +32,9 @@ function changes(before: OpticalElement[], after: OpticalElement[]) {
     if (fields.length) {
       const describe = (e:OpticalElement,k:keyof OpticalElement,items:OpticalElement[])=>{
         const value=e[k];
-        if (k==='links') return e.links?.map(l=>{
+        if (k==='links' || k==='storedLinks') return e[k]?.map(l=>{
           const dest=items.find(item=>item.id===l.to);
-          return l.role+' to '+(dest ? name(dest) : '?');
+          return l.role+(l.color ? ' ('+l.color+')' : '')+' to '+(dest ? name(dest) : '?');
         }).join(', ') || 'none';
         if (k==='labelOffset' && e.labelOffset) return e.labelOffset.x+', '+e.labelOffset.y;
         if (value==null || value==='') return 'default';
@@ -61,7 +61,7 @@ export function EditWithAI(props: Props) {
     <button className="tool" title="Edit with AI" aria-label="Edit with AI"
       disabled={!props.elements.length || props.busy}
       onClick={()=>{setOpen(true);dialog.current?.showModal()}}>
-      <WandSparkles/><span>Edit with AI</span>
+      <PencilLine/><span>Edit with AI</span>
     </button>
     <dialog ref={dialog} onClose={()=>setOpen(false)} aria-label="Edit with AI"
       className="edit-ai m-auto rounded-xl w-[720px] shadow-xl backdrop:bg-slate-950/50">
@@ -94,14 +94,15 @@ function EditForm({elements,ids,enabled,connection,apply,close}:Props & {close:(
       const result = await requestAi({
         description: prompt.trim(),
         edit: {
-          elements: current.map(({notes, ...part}) => part),
+          elements: current.map(({notes, storedLinks, ...part}) => part),
           selected: selection.map(e => e.id),
           selectionOnly: selectionOnly && !!selection.length,
         },
       }, connection, controller.signal);
       const next = result.map(e => {
         const old=current.find(item=>item.id===e.id);
-        return old?.notes!==undefined ? {...e,notes:old.notes} : e;
+        return {...e,notes:old?.notes,storedLinks:old?.storedLinks?.filter(link=>
+          result.some(target=>target.id===link.to))};
       });
       if (!changes(current,next).length) {
         setError('No changes proposed. Check locks and selection or describe the edit differently.');

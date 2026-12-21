@@ -2,22 +2,28 @@ import { toggleSelection } from './selection';
 import { useEffect, useRef, useState } from 'react';
 import { OpticalElement as Element } from '../types';
 
-export function useEditor(initial: Element[] = []) {
-  const [history, setHistory] = useState({past: [] as Element[][], current: initial, future: [] as Element[][]});
+type Setup = {sequence:boolean; name:string; elements:Element[]};
+
+export function useEditor(initial: Element[] = [], name = 'Untitled setup') {
+  const [history, setHistory] = useState({past: [] as Setup[], current: {name,elements:initial,sequence:initial.some(e=>e.links)}, future: [] as Setup[]});
   const [ids, select] = useState<string[]>([]);
-  const elements = history.current;
+  const {elements} = history.current;
   const selectedId = ids.at(-1) ?? null;
   const selected = elements.filter(el => ids.includes(el.id));
   const locked = selected.some(el => el.locked);
   const pointer = useRef(false);
   const merged = useRef(false);
 
-  function setElements(change: Element[] | ((items: Element[]) => Element[])) {
+  function setElements(change: Element[] | ((items: Element[]) => Element[]), nextName?:string, sequence?:boolean) {
     const merge = pointer.current && merged.current;
     merged.current = true;
     setHistory(h => ({
       past: merge ? h.past : [...h.past.slice(-99), h.current],
-      current: typeof change === 'function' ? change(h.current) : change,
+      current: {
+        sequence: sequence ?? h.current.sequence,
+        name: nextName ?? h.current.name,
+        elements: typeof change === 'function' ? change(h.current.elements) : change
+      },
       future: []
     }));
   }
@@ -78,10 +84,11 @@ export function useEditor(initial: Element[] = []) {
   function handleDuplicateElement() {
     const groups = new Map<string,string>();
     const copyIds = new Map(selected.map(el=>[el.id,crypto.randomUUID()]));
+    const copyLinks = (links:Element['links']) => links?.filter(l=>copyIds.has(l.to))
+      .map(l=>({...l,to:copyIds.get(l.to)!}));
     const copies = selected.map(el => {
       if (el.group && !groups.has(el.group)) groups.set(el.group,crypto.randomUUID());
-      return {...el,id:copyIds.get(el.id)!,links:el.links?.filter(l=>copyIds.has(l.to))
-        .map(l=>({...l,to:copyIds.get(l.to)!})),group:el.group ? groups.get(el.group) : undefined,
+      return {...el,id:copyIds.get(el.id)!,links:copyLinks(el.links),storedLinks:copyLinks(el.storedLinks),group:el.group ? groups.get(el.group) : undefined,
         locked:false,x:el.x+30,y:el.y+30};
     });
     setElements([...elements,...copies]);
@@ -90,12 +97,14 @@ export function useEditor(initial: Element[] = []) {
 
   function handleDeleteElement() {
     if (locked) return;
-    setElements(elements.filter(el => !ids.includes(el.id)).map(el=>el.links
-      ? {...el,links:el.links.filter(l=>!ids.includes(l.to))} : el));
+    setElements(elements.filter(el => !ids.includes(el.id)).map(el=>({
+      ...el,links:el.links?.filter(l=>!ids.includes(l.to)),
+      storedLinks:el.storedLinks?.filter(l=>!ids.includes(l.to))
+    })));
     select([]);
   }
 
-  return { elements, setElements, ids, select, selectedId, setSelectedId, patch, locked, travel,
+  return { sequence:history.current.sequence, name:history.current.name, elements, setElements, ids, select, selectedId, setSelectedId, patch, locked, travel,
     grouped:selected.some(el => el.group), undo:history.past.length, redo:history.future.length,
     handleUpdateElement, handleDuplicateElement, handleDeleteElement };
 }
